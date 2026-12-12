@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 - 2026-12-12
 
 - Add `version: :any` to `require_agreement` and `Agreements.pending_version`.
   It requires only a first acceptance: a subject who accepted an earlier

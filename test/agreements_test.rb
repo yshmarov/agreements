@@ -87,6 +87,39 @@ class AgreementsTest < ActiveSupport::TestCase
     assert_equal 1, queries
   end
 
+  test "with version: :any, an acceptance of any version satisfies the agreement" do
+    user = create_user
+    previous = create_version
+
+    assert_equal previous, Agreements.pending_version("terms", subject: user, version: :any)
+    assert_not Agreements.accepted_any_version?("terms", subject: user)
+
+    Agreements.accept!("terms", **acceptance_attributes(previous, subject: user))
+    current = create_version(version: "2026-09-01")
+
+    assert Agreements.accepted_any_version?("terms", subject: user)
+    assert_nil Agreements.pending_version("terms", subject: user, version: :any)
+    assert_equal current, Agreements.pending_version("terms", subject: user)
+  end
+
+  test "accepted_any_version? looks only at the given agreement and subject" do
+    user = create_user
+    other_user = create_user(name: "Grace")
+    dpa = create_version(agreement_key: "dpa")
+    create_version
+
+    Agreements.accept!("dpa", **acceptance_attributes(dpa, subject: user))
+
+    assert_not Agreements.accepted_any_version?("terms", subject: user)
+    assert_not Agreements.accepted_any_version?("dpa", subject: other_user)
+  end
+
+  test "rejects an unknown version requirement" do
+    create_version
+
+    assert_raises(ArgumentError) { Agreements.pending_version("terms", subject: create_user, version: :latest) }
+  end
+
   test "requires stable opaque identities" do
     assert_equal "gid://dummy/User/1", Agreements.identity_key("gid://dummy/User/1")
     assert_raises(Agreements::InvalidIdentity) { Agreements.identity_key("") }

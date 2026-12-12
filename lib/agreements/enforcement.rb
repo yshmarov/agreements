@@ -8,8 +8,8 @@ module Agreements
 
     private
 
-    def require_agreement(agreement_key, subject:, location:)
-      return unless Agreements.pending_version(agreement_key, subject: subject)
+    def require_agreement(agreement_key, subject:, location:, version: :current)
+      return unless Agreements.pending_version(agreement_key, subject: subject, version: version)
 
       unless agreement_enforcement_request?
         head :forbidden

@@ -41,6 +41,23 @@ class EnforcementTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "version: :any requires a first acceptance and lets earlier acceptors through" do
+    user = create_user
+    previous = create_version
+
+    get "/first-acceptance", params: { user_id: user.id }
+    assert_redirected_to "/agreement"
+
+    Agreements.accept!("terms", **acceptance_attributes(previous, subject: user))
+    create_version(version: "2026-09-01")
+
+    get "/first-acceptance", params: { user_id: user.id }
+    assert_response :success
+
+    get "/protected", params: { user_id: user.id }
+    assert_redirected_to "/agreement"
+  end
+
   test "rejects unsafe stored return paths" do
     ["//attacker.example", "/\\attacker.example", "https://attacker.example/"].each do |path|
       get "/return-path", params: { path: path }

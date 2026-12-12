@@ -30,10 +30,9 @@ answer them. This gem can, with two database tables and a few method calls.
 
 ## What it looks like in your app
 
-<img src="docs/acceptance-page.png" width="600" alt="An acceptance page titled 'Accept Terms and Data Processing Agreement for [DEMO] Kieffer &amp; Hoffmann S.A.', with an unticked checkbox, the statement 'I accept the EthicsPortal Terms of Service and Data Processing Agreement on behalf of this organization.' and an 'Accept and continue' button.">
-
-*EthicsPortal's acceptance page for a company's DPA, built on this gem. The gem
-stores and checks the acceptance. The page is a normal view in your app.*
+The gem stores and checks acceptances. The acceptance page is a normal
+controller and view in your app; a generator writes a plain one for you to
+start from.
 
 1. **First deploy.** Every signed-in user who has not accepted your Terms is
    sent to your acceptance page on their next page view. They tick the box and
@@ -41,7 +40,10 @@ stores and checks the acceptance. The page is a normal view in your app.*
 2. **Your lawyer updates the Terms.** You publish the new document and add the
    new version with the date it takes effect, for example in 14 days. Nothing
    changes for users before that date. You can show a notice in the meantime.
-3. **On the effective date,** each user is asked once to accept the new version.
+3. **On the effective date,** each user is asked once to accept the new
+   version. If a lockout would hurt your users, you can instead
+   [require only the first acceptance](#require-only-the-first-acceptance)
+   and offer the new version without blocking anyone.
 4. **An auditor asks** "Who accepted the DPA for Acme, and what did they see?"
    You answer with one query:
 
@@ -75,10 +77,10 @@ Records cannot be changed or deleted through the model API.
 
 ## Trust
 
-- **In production.** [EthicsPortal](https://ethicsportal.eu), whistleblower
-  software for EU organisations, uses it for user Terms and organisation DPAs.
-  The gem was extracted from that code in August 2026.
-- **Small.** About 250 lines of Ruby. You can read all of it in one sitting.
+- **In production.** The gem was extracted in August 2026 from a B2B SaaS app,
+  which still uses it for user Terms and organisation DPAs.
+- **Small.** About 260 lines of Ruby at runtime, plus two generators. You can
+  read all of it in one sitting.
 - **Tested** in CI on every push: Ruby 3.2 to 4.0 with Rails 7.1 to 8.1 on
   SQLite, and Rails 8.1 on PostgreSQL.
 - **Safe releases.** Releases are built and published from
@@ -162,85 +164,37 @@ end
 
 ### 3. Add the acceptance page
 
-```ruby
-# config/routes.rb
-resource :terms_acceptance, only: %i[show create]
+```bash
+bin/rails generate agreements:page user_terms
 ```
 
-```ruby
-# app/controllers/terms_acceptances_controller.rb
-class TermsAcceptancesController < ApplicationController
-  skip_before_action :require_terms
+The generator adds `resource :user_terms_acceptance, only: %i[show create]` to
+your routes and three files to your app. They are yours: edit them freely.
 
-  def show
-    @version = Agreements.current_version("user_terms")
-    raise ActiveRecord::RecordNotFound unless @version
-  end
+- `app/controllers/user_terms_acceptances_controller.rb` shows the current
+  version and records the acceptance;
+- `app/views/user_terms_acceptances/show.html.erb` is a plain form with the
+  document links, a checkbox with the acceptance statement and a button;
+- `config/locales/user_terms_acceptances.en.yml` holds the page copy.
 
-  def create
-    @version = Agreements.current_version("user_terms")
-    return render(:show, status: :unprocessable_content) unless params.dig(:acceptance, :confirmed) == "1"
+If your app has `current_user` instead of `Current.user`, pass
+`--current-user=current_user`.
 
-    Agreements.accept!(
-      "user_terms",
-      version_id: params.dig(:acceptance, :agreement_version_id),
-      subject: Current.user,
-      actor: Current.user,
-      authority: "self",
-      acceptance_statement: t("terms_acceptances.statement"),
-      locale: I18n.locale.to_s
-    )
-    redirect_to agreement_return_location || root_path, status: :see_other
-  rescue Agreements::VersionNotCurrent => error
-    raise ActiveRecord::RecordNotFound unless error.current_version
+What the page does:
 
-    @version = error.current_version
-    flash.now[:alert] = t("terms_acceptances.changed")
-    render :show, status: :unprocessable_content
-  end
-end
-```
-
-```erb
-<%# app/views/terms_acceptances/show.html.erb %>
-<%= form_with scope: :acceptance, url: terms_acceptance_path do |form| %>
-  <%= form.hidden_field :agreement_version_id, value: @version.id %>
-
-  <%= form.label :confirmed do %>
-    <%= form.check_box :confirmed, required: true %>
-    <%= t("terms_acceptances.statement") %>
-  <% end %>
-
-  <ul>
-    <% @version.documents.each do |document| %>
-      <li><%= link_to document["title"], document["url"], target: "_blank" %></li>
-    <% end %>
-  </ul>
-
-  <%= form.submit t("terms_acceptances.accept") %>
-<% end %>
-```
-
-```yaml
-# config/locales/en.yml
-en:
-  terms_acceptances:
-    statement: I accept the Terms of Service and acknowledge the Privacy Notice.
-    accept: Accept and continue
-    changed: The Terms changed while this page was open. Please review them again.
-```
-
-- `require_terms` is defined in step 4. Add both steps before you restart the
-  server.
-- The hidden field sends the version the user saw. If a newer version became
-  current in the meantime, `accept!` raises `Agreements::VersionNotCurrent` and
-  the page shows the new version.
-- `acceptance_statement` is the exact sentence the user saw, in their language.
-  It is stored with the acceptance.
-- Pass `subject`, `actor` and `authority` from the server. Never take them from
-  request parameters.
+- The form sends the version the user saw. If a newer version became current
+  in the meantime, `accept!` raises `Agreements::VersionNotCurrent` and the
+  page shows the new version.
+- The checkbox shows the version's `acceptance_statement`. To translate it, add
+  a `statement` key to the locale file for each language. The sentence shown
+  is stored with the acceptance, together with the locale.
+- `subject`, `actor` and `authority` come from the server, never from request
+  parameters.
 - A double click or a retry returns the first acceptance. It does not create a
   second one.
+- A user who already accepted the current version is sent on.
+- The controller skips `require_user_terms`, which you define in step 4. Add
+  both steps before you restart the server.
 
 ### 4. Require acceptance
 
@@ -249,12 +203,12 @@ en:
 class ApplicationController < ActionController::Base
   include Agreements::Enforcement
 
-  before_action :require_terms, if: -> { Current.user }
+  before_action :require_user_terms, if: -> { Current.user }
 
   private
 
-  def require_terms
-    require_agreement("user_terms", subject: Current.user, location: main_app.terms_acceptance_path)
+  def require_user_terms
+    require_agreement("user_terms", subject: Current.user, location: main_app.user_terms_acceptance_path)
   end
 end
 ```
@@ -267,7 +221,10 @@ When the user has not accepted the current version:
 - any other request (JSON, CSV, PDF) gets an empty `403 Forbidden`.
 
 Use `main_app.` for the location so the check also works inside mounted
-engines.
+engines. The generator prints this code with your agreement key.
+
+To let people who accepted an earlier version continue, see
+[Require only the first acceptance](#require-only-the-first-acceptance).
 
 ### 5. Update your tests
 
@@ -295,7 +252,14 @@ when no current version exists.
 
 The organisation is the **subject**: it is bound by the agreement. The user who
 clicks is the **actor**. Check in your app that the actor may accept, then
-record the authority you checked:
+record the authority you checked.
+
+Start with `bin/rails generate agreements:page organization_dpa`, then change
+the generated controller: nest the route under your organisation routes, set
+`agreement_subject` to the organisation, refuse users who may not accept, and
+pass the authority. Put the DPA check in the controllers under your
+organisation routes, not in `ApplicationController`; the Terms page then never
+asks for the DPA:
 
 ```ruby
 Agreements.accept!(
@@ -349,6 +313,51 @@ VERSION = {
 - Publish the new document URL before the version takes effect. Use a new URL
   for each version, so old acceptances keep pointing at the text people saw.
 
+### Require only the first acceptance
+
+By default, everyone must accept each new version before they can continue.
+Sometimes that lockout does more harm than good, for example when people are
+in the middle of work with a deadline. Pass `version: :any`:
+
+```ruby
+def require_user_terms
+  require_agreement("user_terms", subject: Current.user,
+                                  location: main_app.user_terms_acceptance_path, version: :any)
+end
+```
+
+- A subject who has never accepted any version is redirected, as before.
+- A subject who accepted an earlier version continues.
+  `Agreements.pending_version("user_terms", subject: Current.user)` still
+  returns the new version, so you can show a banner that links to the
+  acceptance page.
+- `Agreements.accepted_any_version?("user_terms", subject: Current.user)` tells
+  a first acceptance from an update, for example to ask a sign-up question
+  only once.
+
+Whether continued use binds people to the new version depends on your terms
+and your law. The gem records only who accepted which version.
+
+### Require more than one agreement
+
+Each check redirects to its own page, and each generated page skips only its
+own check. With two checks in `ApplicationController`, the two pages would
+redirect to each other. Decide the order, and let each page also skip the
+checks of the agreements after it:
+
+```ruby
+class UserTermsAcceptancesController < ApplicationController
+  skip_before_action :require_user_terms, :require_privacy_notice
+end
+
+class PrivacyNoticeAcceptancesController < ApplicationController
+  skip_before_action :require_privacy_notice
+end
+```
+
+A user who has accepted neither sees the Terms first, then the Privacy Notice,
+then the page they asked for.
+
 ### Show translated document links
 
 Give each document a `key`. Look up the link title in your locale files, so
@@ -368,7 +377,7 @@ has its own error format, check first:
 ```ruby
 def require_dpa
   if api_request?
-    if Agreements.pending_version("organization_dpa", subject: Current.organization)
+    if Agreements.pending_version("organization_dpa", subject: Current.organization, version: :current)
       render json: { error: "agreement_required" }, status: :forbidden
     end
     return
@@ -377,6 +386,8 @@ def require_dpa
   require_agreement("organization_dpa", subject: Current.organization, location: main_app.dpa_path)
 end
 ```
+
+Pass the same `version:` to both calls.
 
 ### Answer an audit request
 
@@ -415,7 +426,8 @@ pass your own non-empty string as subject or actor.
 |---|---|
 | `Agreements.current_version(key)` | The `Agreements::Version` in effect now, or `nil` |
 | `Agreements.upcoming_version(key)` | The next scheduled version, or `nil` |
-| `Agreements.pending_version(key, subject:)` | The current version if `subject` has not accepted it, otherwise `nil` |
+| `Agreements.pending_version(key, subject:, version: :current)` | The current version if `subject` has not accepted it, otherwise `nil`. With `version: :any`, `nil` also when `subject` accepted any earlier version |
+| `Agreements.accepted_any_version?(key, subject:)` | `true` when `subject` accepted any version of the agreement |
 | `Agreements.accept!(key, version_id:, subject:, actor:, authority:, acceptance_statement:, locale:)` | The new or existing `Agreements::Acceptance` |
 | `Agreements.identity_key(record_or_string)` | The stored key for a subject or actor |
 
@@ -433,8 +445,15 @@ pass your own non-empty string as subject or actor.
 
 | Method | Behaviour |
 |---|---|
-| `require_agreement(key, subject:, location:)` | `nil` when nothing is pending. Otherwise redirects HTML and Turbo Stream requests to `location` (returns `:redirected`) or renders `403` for others (returns `:forbidden`) |
+| `require_agreement(key, subject:, location:, version: :current)` | `nil` when nothing is pending (see `pending_version` for `version:`). Otherwise redirects HTML and Turbo Stream requests to `location` (returns `:redirected`) or renders `403` for others (returns `:forbidden`) |
 | `agreement_return_location` | The same-origin path saved by `require_agreement`, read once, or `nil` |
+
+### Generators
+
+| Command | Creates |
+|---|---|
+| `bin/rails generate agreements:install` | The migration for both tables |
+| `bin/rails generate agreements:page KEY [--current-user=EXPR]` | An acceptance controller, view, route and English copy for `KEY`, owned by your app |
 
 ### Test helper (`require "agreements/test_helper"`)
 
@@ -501,7 +520,8 @@ Your lawyer decides what your agreements need. The gem keeps the record.
 - Electronic signatures or identity checks.
 - IP addresses, user agents or other request data.
 - Consent withdrawal, retention rules or reports.
-- Your routes, views, copy, onboarding or authorization.
+- Own your pages. The page generator writes a starting point into your app;
+  after that, routes, views, copy, onboarding and authorization are yours.
 
 ## Versioning
 

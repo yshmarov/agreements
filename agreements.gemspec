@@ -14,9 +14,10 @@ Gem::Specification.new do |spec|
     Versioned acceptance of legal agreements for Rails. Stores which version
     and which localized sentence was accepted, by whom, for whom (a user or a
     company), under what authority and when. Redirects users who still have to
-    accept, supports a notice period before new terms take effect, and rejects
-    submissions of an outdated version. Two tables, no UI, no external services.
-    In production at EthicsPortal.
+    accept, or only those who never accepted any version. Supports a notice
+    period before new terms take effect, rejects submissions of an outdated
+    version and generates an acceptance page you own. Two tables, no external
+    services.
   DESCRIPTION
   spec.homepage = "https://github.com/yshmarov/agreements"
   spec.license = "MIT"

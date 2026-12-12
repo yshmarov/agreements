@@ -8,6 +8,8 @@ require "agreements/enforcement"
 require "agreements/engine"
 
 module Agreements
+  VERSION_REQUIREMENTS = %i[current any].freeze
+
   def self.table_name_prefix
     "agreements_"
   end
@@ -21,10 +23,23 @@ module Agreements
       Version.upcoming_for(agreement_key)
     end
 
-    def pending_version(agreement_key, subject:)
-      current_version(agreement_key).then do |version|
-        version unless version.nil? || version.accepted_by?(subject)
+    def pending_version(agreement_key, subject:, version: :current)
+      unless VERSION_REQUIREMENTS.include?(version)
+        raise ArgumentError, "version: must be one of #{VERSION_REQUIREMENTS.map(&:inspect).join(', ')}"
       end
+
+      current = current_version(agreement_key)
+      return if current.nil? || current.accepted_by?(subject)
+      return if version == :any && accepted_any_version?(agreement_key, subject: subject)
+
+      current
+    end
+
+    def accepted_any_version?(agreement_key, subject:)
+      Acceptance.joins(:agreement_version).exists?(
+        subject_key: identity_key(subject),
+        Version.table_name => { agreement_key: agreement_key }
+      )
     end
 
     # Explicit keywords keep this evidence boundary distinct from browser params.
@@ -50,5 +65,5 @@ module Agreements
     end
   end
 
-  private_constant :Recorder
+  private_constant :Recorder, :VERSION_REQUIREMENTS
 end

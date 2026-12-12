@@ -1,0 +1,6 @@
+en:
+  <%= plural_name %>:
+    title: Review and accept
+    accept: Accept and continue
+    must_accept: Tick the box to accept.
+    changed: This agreement changed while the page was open. Please review it again.

@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Add `version: :any` to `require_agreement` and `Agreements.pending_version`.
+  It requires only a first acceptance: a subject who accepted an earlier
+  version continues while the new version is offered.
+- Add `Agreements.accepted_any_version?` to tell a first acceptance from an
+  update.
+- Add `bin/rails generate agreements:page KEY`, which writes an acceptance
+  controller, view, route and English copy into the host app.
+- No schema change.
+
 ## 0.4.1 - 2026-11-12
 
 - Rewrite the README around a quick start, guides and an API reference.
@@ -32,4 +43,4 @@
 
 ## 0.1.0 - 2026-08-25
 
-- Extract the agreement-version and acceptance primitives proven in EthicsPortal.
+- Extract the agreement-version and acceptance primitives proven in production.

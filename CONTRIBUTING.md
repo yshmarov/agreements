@@ -34,13 +34,15 @@ DATABASE_URL=postgres://localhost/agreements_test bundle exec rake test
 - Keep actor and subject separate, with explicit authority and server time.
 - Accept only the submitted version while it remains current.
 - Leave authentication, authorization, tenancy, routes, controllers, views,
-  onboarding, marketing consent and legal copy in the host.
+  onboarding, marketing consent and legal copy in the host. A generator may
+  write a starting point into the host; the engine itself ships none.
 - No configuration DSL, document CMS, admin dashboard, request provenance,
   lifecycle engine or reporting system without a concrete need from a real
   application.
 
-The newest inserted version for an agreement key is current. A later version is
-a host data migration plus the same entry in host seeds. A deployed version
+The version that took effect most recently is current; without `effective_at`,
+a version takes effect when inserted. A later version is a host data migration
+plus the same entry in host seeds. A deployed version
 label is never changed or reused.
 
 ## Tests

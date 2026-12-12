@@ -1,0 +1,22 @@
+<h1><%%= t("<%= plural_name %>.title") %></h1>
+
+<%%= tag.div(flash[:alert], role: "alert") if flash[:alert] %>
+
+<%%= form_with scope: :acceptance, url: <%= singular_name %>_path do |form| %>
+  <%%= form.hidden_field :agreement_version_id, value: @version.id %>
+
+  <ul>
+    <%% @version.documents.each do |document| %>
+      <li><%%= link_to document["title"], document["url"], target: "_blank", rel: "noopener" %></li>
+    <%% end %>
+  </ul>
+
+  <p>
+    <%%= form.label :confirmed do %>
+      <%%= form.check_box :confirmed, required: true %>
+      <%%= acceptance_statement %>
+    <%% end %>
+  </p>
+
+  <%%= form.submit t("<%= plural_name %>.accept") %>
+<%% end %>

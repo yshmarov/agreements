@@ -8,8 +8,7 @@ Do not open a public issue.
 
 ## Supported versions
 
-Security fixes go to the latest release. Before 1.0 that is the latest 0.x
-version.
+Security fixes go to the latest release.
 
 ## Scope
 

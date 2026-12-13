@@ -93,7 +93,7 @@ Records cannot be changed or deleted through the model API.
 - **Security:** see [SECURITY.md](SECURITY.md). Report vulnerabilities through
   [private reporting](https://github.com/yshmarov/agreements/security/advisories/new).
 - **Changes** are listed in the [CHANGELOG](CHANGELOG.md). See
-  [Versioning](#versioning) for what may break before 1.0.
+  [Versioning](#versioning) for the compatibility promise.
 
 ## Quick start
 
@@ -525,10 +525,15 @@ Your lawyer decides what your agreements need. The gem keeps the record.
 
 ## Versioning
 
-The gem follows semantic versioning. Before 1.0, a minor release (0.x.0) may
-change behaviour or the schema. Each such release lists the change and the
-upgrade steps in the [CHANGELOG](CHANGELOG.md) and below. Patch releases
-(0.x.y) never break your app.
+The gem follows semantic versioning. Only a major release (2.0, 3.0) may
+change behaviour or the schema in a way that breaks your app. Each such
+release lists the change and the upgrade steps in the
+[CHANGELOG](CHANGELOG.md) and below. Minor and patch releases never break
+your app.
+
+### Upgrading from 0.5
+
+Nothing to do. 1.0 has the same API and schema as 0.5.
 
 ### Upgrading from 0.3
 
